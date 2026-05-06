@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Cube Navigation</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #000000;
+    color: #000000;
+    font-family: 'Montserrat', 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cube-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2.5rem 1.5rem;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .scene {
+    width: 200px;
+    height: 200px;
+    perspective: 600px;
+    margin-bottom: 2rem;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    -webkit-user-select: none;
+  }
+  .scene:active { cursor: grabbing; }
+
+  .cube {
+    width: 200px;
+    height: 200px;
+    position: relative;
+    transform-style: preserve-3d;
+    transform: rotateX(-20deg) rotateY(30deg);
+    transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .face {
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+    background: rgba(255,255,255,0.55);
+    border: 1.5px solid rgba(0,0,0,0.5);
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 12px;
+  }
+  .face:hover {
+    background: rgba(255,255,255,0.70);
+    border-color: rgba(0,0,0,0.7);
+  }
+  .face.active {
+    background: rgba(255,255,255,0.75);
+    border-color: rgba(0,0,0,0.8);
+    box-shadow: inset 0 0 20px rgba(255,255,255,0.3);
+  }
+
+  .face-front  { transform: translateZ(100px); }
+  .face-back   { transform: rotateY(180deg) translateZ(100px); }
+  .face-right  { transform: rotateY(90deg)   translateZ(100px); }
+  .face-left   { transform: rotateY(-90deg)  translateZ(100px); }
+  .face-top    { transform: rotateX(90deg)   translateZ(100px); }
+  .face-bottom { transform: rotateX(-90deg)  translateZ(100px); }
+
+  .face-label {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.2;
+    color: #000000;
+  }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 3.5rem;
+  }
+  .nav-btn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.55);
+    font-family: 'Montserrat', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 7px 15px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+  }
+  .nav-btn:hover      { border-color: rgba(255,255,255,0.8); color: rgba(255,255,255,0.95); }
+  .nav-btn.active-btn { border-color: #ffffff; color: #ffffff; background: rgba(255,255,255,0.1); }
+
+  .content-panel {
+    width: 100%;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    background: rgba(255,255,255,0.04);
+    transition: opacity 0.25s ease;
+  }
+  .dot-row { display: flex; gap: 6px; margin-bottom: 0.9rem; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    transition: background 0.3s;
+  }
+  .dot.on { background: rgba(255,255,255,0.9); }
+
+  .panel-title {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 0.45rem;
+  }
+  .panel-body {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.8);
+    white-space: pre-line;
+    line-height: 1.65;
+  }
+
+  .hint {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.25);
+    text-align: center;
+    margin-top: 1rem;
+    letter-spacing: 0.07em;
+  }
+</style>
+</head>
+<body>
+
+<div class="cube-nav">
+  <a href="https://www.intelligentassistance.ai/ai-academy" target="_blank" rel="noopener noreferrer" style="font-family:'Montserrat',sans-serif;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#ffffff;text-decoration:none;margin-bottom:1.25rem;border-bottom:1px solid rgba(255,255,255,0.4);padding-bottom:3px;transition:opacity 0.2s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">Visit our AI Academy</a>
+  <nav class="controls" id="controls" aria-label="Site navigation">
+    <button class="nav-btn" data-face="0">What</button>
+    <button class="nav-btn" data-face="1">How</button>
+    <button class="nav-btn" data-face="2">Who</button>
+    <button class="nav-btn" data-face="3">Engines™</button>
+    <button class="nav-btn" data-face="5">Chat</button>
+  </nav>
+
+  <div class="scene" id="scene">
+    <div class="cube" id="cube">
+      <div class="face face-front active" data-face="0">
+        <div class="face-label">What</div>
+      </div>
+      <div class="face face-back" data-face="1">
+        <div class="face-label">How</div>
+      </div>
+      <div class="face face-right" data-face="2">
+        <div class="face-label">Who</div>
+      </div>
+      <div class="face face-left" data-face="3">
+        <div class="face-label">Engines<sup style="font-size:10px;vertical-align:super;">™</sup></div>
+      </div>
+      <div class="face face-top" data-face="4">
+        <img src="https://assets.zyrosite.com/cdn-cgi/image/format=auto,w=375,fit=crop/d0Wuumk1gtQ6b1Ej/ia-icon-white-2CYVahyX3rQFz2C3.png" alt="Logo" style="width:80px;height:auto;display:block;filter:invert(1);">
+      </div>
+      <div class="face face-bottom" data-face="5">
+        <div class="face-label">Chat</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-panel" id="panel">
+    <div class="dot-row" id="dots"></div>
+    <div class="panel-title" id="panel-title"></div>
+    <div class="panel-body"  id="panel-body"></div>
+  </div>
+
+  <p class="hint">drag to rotate &nbsp;·&nbsp; click a face to navigate</p>
+</div>
+
+<script>
+var FACES = [
+  { label: 'What',               rx: -20,  ry:  30,  body: 'We combine Human Intelligence with Artificial Intelligence to solve real business challenges in this new economy.' },
+  { label: 'How',                rx: -20,  ry:  210, body: 'We THINK about your challenges and opportunities in the age of AI, before we BUILD the right solutions to unlock these through the power of AI. We then help you and your teams ADOPT these, providing the right skills and support to ensure AI is more than just a buzzword.' },
+  { label: 'Who',                rx: -20,  ry:  -60, body: 'Meet our Founders\n\nFern Potter\nBio to go here\n\nJames Harris\nBio to go here\n\nSarah De Martin\nBio to go here' },
+  { label: 'Engines',rx: -20,  ry:  120, body: 'Central to our unique approach is what we call the Intelligent Engine.\n\nBy combining bespoke agents, automations, and integrations into simple, sensory-led user interfaces, we can deliver complexity without the usual complex user experiences.' },
+  { label: 'Contact',            rx:  70,  ry:  30,  body: 'Get in touch for collaborations, commissions, or just to say hello.' },
+  { label: 'Chat',               rx: -110, ry:  30,  body: 'Start a conversation with us right now.', link: 'https://www.intelligentassistance.ai/chat', linkText: 'Start chatting →' },
+];
+
+var cube    = document.getElementById('cube');
+var panel   = document.getElementById('panel');
+var ptitle  = document.getElementById('panel-title');
+var pbody   = document.getElementById('panel-body');
+var dotsEl  = document.getElementById('dots');
+var btns    = document.querySelectorAll('.nav-btn');
+var faceEls = document.querySelectorAll('.face');
+var scene   = document.getElementById('scene');
+
+FACES.forEach(function() {
+  var d = document.createElement('div'); d.className = 'dot'; dotsEl.appendChild(d);
+});
+var dots = dotsEl.querySelectorAll('div');
+
+var cur = 0, curRX = -20, curRY = 30;
+
+function goTo(idx) {
+  cur = idx;
+  curRX = FACES[idx].rx; curRY = FACES[idx].ry;
+  cube.style.transition = 'transform 0.6s cubic-bezier(0.23,1,0.32,1)';
+  cube.style.transform = 'rotateX('+curRX+'deg) rotateY('+curRY+'deg)';
+  panel.style.opacity = '0';
+  setTimeout(function() {
+    ptitle.textContent = FACES[idx].label;
+    pbody.textContent  = FACES[idx].body;
+    if(FACES[idx].link){
+      var a = document.createElement('a');
+      a.href = FACES[idx].link;
+      a.textContent = FACES[idx].linkText;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.style.cssText = 'display:block;margin-top:1rem;color:#ffffff;font-family:Montserrat,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.1em;text-decoration:none;border:1px solid rgba(255,255,255,0.4);padding:8px 14px;border-radius:5px;text-align:center;transition:background 0.2s;';
+      a.onmouseover = function(){ this.style.background='rgba(255,255,255,0.1)'; };
+      a.onmouseout  = function(){ this.style.background='transparent'; };
+      pbody.appendChild(a);
+    }
+    panel.style.opacity = '1';
+  }, 220);
+  faceEls.forEach(function(el,i){ el.classList.toggle('active', i===idx); });
+  btns.forEach(function(b,i){ b.classList.toggle('active-btn', i===idx); });
+  dots.forEach(function(d,i){ d.classList.toggle('on', i===idx); });
+}
+goTo(0);
+
+btns.forEach(function(b){ b.addEventListener('click', function(){ stopAuto(); goTo(+b.dataset.face); }); });
+faceEls.forEach(function(el){ el.addEventListener('click', function(){ stopAuto(); goTo(+el.dataset.face); }); });
+
+var drag=false, mx0, my0, rx0, ry0, lx, ly, vx=0, vy=0, raf;
+
+scene.addEventListener('mousedown', function(e){
+  stopAuto(); cancelAnimationFrame(raf);
+  drag=false; mx0=lx=e.clientX; my0=ly=e.clientY; rx0=curRX; ry0=curRY; vx=0; vy=0;
+  e.preventDefault();
+});
+document.addEventListener('mousemove', function(e){
+  if(mx0===undefined) return;
+  var dx=e.clientX-mx0, dy=e.clientY-my0;
+  if(!drag && Math.sqrt(dx*dx+dy*dy)>3) drag=true;
+  if(!drag) return;
+  vx=e.clientX-lx; vy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+  curRX=rx0-dy*0.4; curRY=ry0+dx*0.4;
+  cube.style.transition='none';
+  cube.style.transform='rotateX('+curRX+'deg) rotateY('+curRY+'deg)';
+});
+document.addEventListener('mouseup', function(){
+  if(mx0===undefined) return;
+  if(!drag){ mx0=undefined; return; }
+  mx0=undefined; drag=false;
+});
+
+var tdrag=false, tx0, ty0, trx0, try0, tlx, tly, tvx=0, tvy=0;
+scene.addEventListener('touchstart', function(e){
+  stopAuto(); cancelAnimationFrame(raf);
+  var t=e.touches[0]; tdrag=false;
+  tx0=tlx=t.clientX; ty0=tly=t.clientY; trx0=curRX; try0=curRY; tvx=0; tvy=0;
+  e.preventDefault();
+},{ passive:false });
+document.addEventListener('touchmove', function(e){
+  if(tx0===undefined) return;
+  var t=e.touches[0], dx=t.clientX-tx0, dy=t.clientY-ty0;
+  if(!tdrag && Math.sqrt(dx*dx+dy*dy)>3) tdrag=true;
+  if(!tdrag) return;
+  tvx=t.clientX-tlx; tvy=t.clientY-tly; tlx=t.clientX; tly=t.clientY;
+  curRX=trx0-dy*0.4; curRY=try0+dx*0.4;
+  cube.style.transition='none';
+  cube.style.transform='rotateX('+curRX+'deg) rotateY('+curRY+'deg)';
+  e.preventDefault();
+},{ passive:false });
+document.addEventListener('touchend', function(){
+  if(tx0===undefined) return;
+  tx0=undefined;
+  if(!tdrag){ tdrag=false; return; }
+  tdrag=false;
+});
+
+
+
+/* ── slow idle rotation ── */
+var autoRaf;
+var idleTimer;
+
+function startRotation(){
+  cancelAnimationFrame(autoRaf);
+  function spin(){
+    if(!drag && !tdrag){
+      curRY += 0.3;
+      cube.style.transition = 'none';
+      cube.style.transform = 'rotateX('+curRX+'deg) rotateY('+curRY+'deg)';
+    }
+    autoRaf = requestAnimationFrame(spin);
+  }
+  spin();
+}
+
+function stopAuto(){
+  cancelAnimationFrame(autoRaf);
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(startRotation, 2000);
+}
+
+startRotation();
+</script>
+</body>
+</html>
